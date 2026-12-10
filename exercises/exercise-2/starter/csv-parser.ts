@@ -23,8 +23,18 @@ export function filterCsvAttempt1(
   column: string,
   value: string,
 ): CsvRow[] {
-  // TODO: implement using a minimal prompt
-  throw new Error("not implemented");
+  const lines = csv.trim().split(/\r?\n/);
+  if (!csv.trim() || lines.length < 2) return [];
+
+  const headers = lines[0].split(",").map((header) => header.trim());
+  if (!headers.includes(column)) return [];
+
+  return lines.slice(1).filter(Boolean).map((line) => {
+    const values = line.split(",").map((item) => item.trim());
+    return Object.fromEntries(
+      headers.map((header, index) => [header, values[index] ?? ""]),
+    ) as CsvRow;
+  }).filter((row) => row[column] === value);
 }
 
 // =====================================================================
@@ -37,8 +47,19 @@ export function filterCsvAttempt2(
   column: string,
   value: string,
 ): CsvRow[] {
-  // TODO: implement guided by a more specific prompt
-  throw new Error("not implemented");
+  const lines = csv.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  if (lines.length < 2) return [];
+
+  const headers = lines[0].split(",").map((header) => header.trim());
+  const columnIndex = headers.indexOf(column.trim());
+  if (columnIndex === -1) return [];
+
+  return lines.slice(1)
+    .map((line) => line.split(",").map((item) => item.trim()))
+    .map((values) => Object.fromEntries(
+      headers.map((header, index) => [header, values[index] ?? ""]),
+    ) as CsvRow)
+    .filter((row) => row[headers[columnIndex]] === value.trim());
 }
 
 // =====================================================================
@@ -62,6 +83,52 @@ export function filterCsvAttempt3(
   column: string,
   value: string,
 ): CsvRow[] {
-  // TODO: implement guided by a rich, precise prompt
-  throw new Error("not implemented");
+  const records = parseCsv(csv);
+  if (records.length < 2) return [];
+
+  const headers = records[0].map((header) => header.trim());
+  const columnIndex = headers.indexOf(column.trim());
+  if (columnIndex === -1) return [];
+
+  return records.slice(1)
+    .map((record) => Object.fromEntries(
+      headers.map((header, index) => [header, record[index] ?? ""]),
+    ) as CsvRow)
+    .filter((row) => row[headers[columnIndex]] === value.trim());
+}
+
+function parseCsv(csv: string): string[][] {
+  const records: string[][] = [];
+  let record: string[] = [];
+  let field = "";
+  let quoted = false;
+
+  for (let index = 0; index < csv.length; index += 1) {
+    const character = csv[index];
+    if (character === '"') {
+      if (quoted && csv[index + 1] === '"') {
+        field += '"';
+        index += 1;
+      } else {
+        quoted = !quoted;
+      }
+    } else if (character === "," && !quoted) {
+      record.push(field.trim());
+      field = "";
+    } else if ((character === "\n" || character === "\r") && !quoted) {
+      if (character === "\r" && csv[index + 1] === "\n") index += 1;
+      record.push(field.trim());
+      if (record.some((item) => item !== "")) records.push(record);
+      record = [];
+      field = "";
+    } else {
+      field += character;
+    }
+  }
+
+  if (field !== "" || record.length > 0) {
+    record.push(field.trim());
+    if (record.some((item) => item !== "")) records.push(record);
+  }
+  return records;
 }
